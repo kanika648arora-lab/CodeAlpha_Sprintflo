@@ -1,0 +1,143 @@
+{% extends "boards/sidebar_layout.html" %}
+{% load static %}
+{% block title %}My Projects &bull; SprintFlo{% endblock %}
+
+{% block workspace_main %}
+<header class="page-topbar">
+  <div>
+    <h1 class="page-title">My Projects</h1>
+    <p class="page-subtitle">{{ projects|length }} active team projects &bull; Sprint 2026</p>
+  </div>
+
+  <div class="topbar-actions">
+    <div class="search-box">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input type="text" id="project-search-input" placeholder="Search projects...">
+    </div>
+
+    {% include "partials/notification_bell.html" %}
+
+    <button type="button" id="open-new-project-btn" class="btn btn-primary">+ New Project</button>
+  </div>
+</header>
+
+<section id="projects-grid" class="project-grid">
+  {% for p in projects %}
+    <article class="project-card" data-search-text="{{ p.name }} {{ p.category_label }} {{ p.description }} {{ p.sprint_label }}">
+      <div>
+        <div class="project-eyebrow">{{ p.category_label }}</div>
+        <h2 class="project-card-title">{{ p.name }}</h2>
+        <p class="project-card-desc">{{ p.description|default:"Collaborative engineering sprint board" }}</p>
+      </div>
+
+      <div class="project-meta-row">
+        <div class="avatar-stack">
+          {% for m in p.members|slice:":4" %}
+            <span class="avatar" style="background:{{ m.avatar_color }};" title="{{ m.full_name }}">{{ m.initials }}</span>
+          {% endfor %}
+          {% if p.members|length > 4 %}
+            <span class="avatar avatar-overflow">+{{ p.members|length|add:"-4" }}</span>
+          {% endif %}
+        </div>
+        <span class="sprint-micro">{{ p.sprint_label }}</span>
+      </div>
+
+      <div class="progress-block">
+        <div class="progress-label-row">
+          <span>{{ p.shipped_tasks }} of {{ p.total_tasks }} tasks shipped ({{ p.completion_percent }}%)</span>
+          {% if p.completion_percent == 100 and p.total_tasks > 0 %}
+            <span class="pill pill-shipped">&#10003; Completed</span>
+          {% endif %}
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill {% if p.completion_percent >= 75 %}is-emerald{% endif %}" style="width: {{ p.completion_percent }}%;"></div>
+        </div>
+      </div>
+
+      <div class="project-footer">
+        <span class="updated-text">
+          {% if p.completion_percent == 100 and p.total_tasks > 0 %}
+            Shipped {{ p.updated_relative }}
+          {% else %}
+            Last updated {{ p.updated_relative }}
+          {% endif %}
+        </span>
+        <a href="{% url 'project_board' p.id %}" class="btn btn-sm btn-outline">Open Board &rarr;</a>
+      </div>
+    </article>
+  {% empty %}
+    <div class="panel-card" style="grid-column:1 / -1;padding:40px;text-align:center;">
+      <h3 style="margin:0 0 8px;">No projects yet</h3>
+      <p style="margin:0 0 16px;color:var(--text-secondary);">Create your first team sprint board to start assigning tasks and collaborating in real time.</p>
+      <button type="button" class="btn btn-primary" onclick="document.getElementById('open-new-project-btn').click()">+ New Project</button>
+    </div>
+  {% endfor %}
+</section>
+
+<div id="projects-empty-state" class="panel-card hidden" style="padding:36px;text-align:center;margin-top:16px;color:var(--text-secondary);">
+  No matching projects found.
+</div>
+
+<!-- + New Project Modal -->
+<div id="new-project-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="new-proj-modal-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <h2 id="new-proj-modal-title" class="modal-title">Create New Project</h2>
+        <p class="modal-subtitle">Set up your team workspace and sprint goal</p>
+      </div>
+      <button type="button" class="icon-btn icon-btn-plain" data-close-new-project aria-label="Close">&times;</button>
+    </div>
+
+    <form id="new-project-form">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="new-project-name">Project Name</label>
+          <input id="new-project-name" type="text" class="form-input" placeholder="e.g., Smart Campus IoT" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="new-project-desc">Sprint Goal / Description</label>
+          <textarea id="new-project-desc" class="form-textarea" placeholder="Build a real-time smart campus monitoring dashboard for sensor data, campus navigation, and energy efficiency tracking."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="project-member-search">Add Team Members</label>
+          <div class="member-picker-box">
+            <div id="selected-member-chips" class="member-chips hidden"></div>
+            <input id="project-member-search" type="text" class="member-search-input" placeholder="Search by name or @username..." autocomplete="off">
+            <div id="project-member-results" class="member-search-results hidden"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="new-project-duration">Sprint Duration</label>
+          <select id="new-project-duration" class="form-select">
+            {% for d in duration_choices %}
+              <option value="{{ d }}" {% if d == '2 Weeks (Sprint 1)' %}selected{% endif %}>{{ d }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="new-project-visibility">Project Visibility</label>
+          <select id="new-project-visibility" class="form-select">
+            {% for v in visibility_choices %}
+              <option value="{{ v }}">{{ v }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-new-project>Cancel</button>
+        <button type="submit" id="create-project-submit" class="btn btn-primary">Create Project</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

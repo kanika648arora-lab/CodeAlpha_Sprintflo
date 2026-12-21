@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Sign in to SprintFlo{% endblock %}
+
+{% block content %}
+<main class="auth-page">
+  <section class="auth-card">
+    <div class="auth-header">
+      {% include "partials/brand_logo.html" %}
+      <h1 class="auth-title">Sign in to SprintFlo</h1>
+      <p class="auth-subtitle">Collaborate in real time with your engineering squad</p>
+    </div>
+
+    {% if error %}
+      <div class="auth-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'login' %}">
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+      <div class="form-group">
+        <label class="form-label" for="login-username">Username or Email</label>
+        <input id="login-username" name="username" type="text" class="form-input" value="{{ identifier }}" placeholder="aisha or aisha.sharma@sprintflo.dev" required autofocus>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" class="form-input" placeholder="Enter your password" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+    </form>
+
+    <div class="demo-hint-box">
+      <span>Demo login: <strong>aisha</strong> / <code>Password@123</code></span>
+      <button type="button" class="demo-fill-btn" id="fill-demo-btn">Fill Demo</button>
+    </div>
+
+    <div class="auth-footer">
+      Don't have an account? <a href="{% url 'register' %}">Create Account</a>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.getElementById('fill-demo-btn')?.addEventListener('click', () => {
+    document.getElementById('login-username').value = 'aisha';
+    document.getElementById('login-password').value = 'Password@123';
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "boards/sidebar_layout.html" %}
+{% block title %}Assigned to Me &bull; SprintFlo{% endblock %}
+
+{% block workspace_main %}
+<header class="page-topbar">
+  <div>
+    <h1 class="page-title">Assigned to Me</h1>
+    <p class="page-subtitle">{{ total_assigned }} tasks assigned across your projects</p>
+  </div>
+  <div class="topbar-actions">
+    {% include "partials/notification_bell.html" %}
+  </div>
+</header>
+
+<div style="display:flex;flex-direction:column;gap:20px;">
+  {% for key, group in grouped_tasks.items %}
+    <section class="panel-card">
+      <div style="padding:14px 18px;border-bottom:1px solid var(--border-hairline);display:flex;align-items:center;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <h2 style="margin:0;font-size:14.5px;font-weight:700;">{{ group.label }}</h2>
+          <span class="column-count">{{ group.tasks|length }}</span>
+        </div>
+      </div>
+
+      {% if group.tasks %}
+        <table class="task-table">
+          <tbody>
+            {% for t in group.tasks %}
+              <tr onclick="window.location.href='/project/{{ t.project_id }}/board/?task={{ t.id }}'">
+                <td style="width:92px;"><span class="ticket-mono">{{ t.ticket_key }}</span></td>
+                <td style="font-weight:600;">{{ t.title }}</td>
+                <td>
+                  <span style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-secondary);">
+                    <span class="project-dot" style="background:{{ t.project_accent }};"></span>
+                    {{ t.project_name }}
+                  </span>
+                </td>
+                <td><span class="pill tag-{{ t.tag|cut:'/' }}">{{ t.tag }}</span></td>
+                <td>
+                  <span class="pill {% if t.priority == 'urgent' %}pill-urgent{% elif t.priority == 'high' %}pill-high{% else %}pill-normal{% endif %}">
+                    {{ t.priority_label }}
+                  </span>
+                </td>
+                <td style="text-align:right;">
+                  {% if t.status == 'shipped' %}
+                    <span class="meta-chip is-completed-date">&#10003; Completed {{ t.completed_at_display|default:"Done" }}</span>
+                  {% elif t.is_overdue %}
+                    <span class="pill pill-overdue">Overdue &bull; {{ t.due_date_display }}</span>
+                  {% elif t.due_date_display %}
+                    <span style="color:var(--text-secondary);font-size:12.5px;">{{ t.due_date_display }}</span>
+                  {% else %}
+                    <span style="color:var(--text-muted);">&mdash;</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div style="padding:18px;color:var(--text-muted);font-size:13px;">No tasks in {{ group.label }}.</div>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

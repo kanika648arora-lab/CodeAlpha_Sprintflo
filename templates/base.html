@@ -1,0 +1,26 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}SprintFlo{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/sprintflo.css' %}">
+  <script>
+    window.SPRINTFLO_CSRF = "{{ csrf_token }}";
+    {% if request.user.is_authenticated %}
+    window.SPRINTFLO_USER_ID = {{ request.user.id }};
+    {% endif %}
+  </script>
+</head>
+<body {% block body_attrs %}{% endblock %}>
+  {% block content %}{% endblock %}
+
+  <div id="sf-toast-container" class="toast-container" aria-live="polite"></div>
+  <script src="{% static 'js/core.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ project.name }} &bull; SprintFlo{% endblock %}
+{% block body_attrs %}data-initial-task-id="{{ initial_task_id }}"{% endblock %}
+
+{% block content %}
+<div class="board-shell">
+  <!-- Slim Global Top Bar -->
+  <header class="board-topbar">
+    <div class="board-topbar-left">
+      <a href="{% url 'dashboard' %}">
+        {% include "partials/brand_logo.html" %}
+      </a>
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{% url 'dashboard' %}">Projects</a>
+        <span>/</span>
+        <span id="breadcrumb-project-name" class="breadcrumb-current">{{ project.name }}</span>
+      </nav>
+    </div>
+
+    <div class="board-topbar-right">
+      <div id="board-member-strip" class="member-filter-strip" title="Click teammate avatar to filter tasks"></div>
+
+      <button type="button" id="open-invite-modal-btn" class="btn btn-sm btn-outline">+ Invite Member</button>
+
+      <div class="search-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" id="board-search-input" placeholder="Search board...">
+      </div>
+
+      <div id="ws-status-pill" class="ws-status-pill is-disconnected" title="Django Channels WebSocket Live Sync">
+        <span class="ws-pulse-dot"></span>
+        <span id="ws-status-text">Connecting...</span>
+      </div>
+
+      {% include "partials/notification_bell.html" %}
+
+      <a href="{% url 'dashboard' %}" class="avatar" style="background:{{ current_user_profile.avatar_color }};" title="{{ current_user_profile.full_name }} ({{ current_user_profile.role }})">
+        {{ current_user_profile.initials }}
+      </a>
+    </div>
+  </header>
+
+  <!-- Project Sub-Header & View Controls -->
+  <section class="board-subheader">
+    <div class="subheader-top">
+      <div>
+        <div class="sprint-title-row">
+          <h1 id="sprint-title-heading" class="sprint-title">{{ project.sprint_label }}</h1>
+          <span id="sprint-active-pill" class="pill pill-active">Active</span>
+        </div>
+        <p id="sprint-progress-subtitle" class="sprint-meta-sub"></p>
+      </div>
+
+      <button type="button" id="open-new-task-btn" class="btn btn-primary">+ New Task</button>
+    </div>
+
+    <div class="subheader-toolbar">
+      <div class="view-tabs" role="tablist">
+        <button type="button" class="view-tab is-active" data-view-tab="board">Board</button>
+        <button type="button" class="view-tab" data-view-tab="list">List</button>
+        <button type="button" class="view-tab" data-view-tab="analytics">Analytics</button>
+        <button type="button" class="view-tab" data-view-tab="settings">Settings</button>
+      </div>
+
+      <div id="board-toolbar-controls" class="toolbar-controls">
+        <button type="button" id="filter-popover-btn" class="btn btn-sm btn-outline">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+          Filter
+        </button>
+
+        <div id="filter-popover" class="filter-popover hidden">
+          <div class="form-group">
+            <label class="form-label" for="filter-priority-select">Priority</label>
+            <select id="filter-priority-select" class="form-select">
+              <option value="all">All Priorities</option>
+              {% for val, label in priority_choices %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="filter-tag-select">Domain Tag</label>
+            <select id="filter-tag-select" class="form-select">
+              <option value="all">All Tags</option>
+              {% for tag in tag_choices %}
+                <option value="{{ tag }}">{{ tag }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="button" id="filter-clear-btn" class="btn btn-sm btn-outline btn-block">Reset Filters</button>
+        </div>
+
+        <select id="group-by-select" class="toolbar-select" aria-label="Group by">
+          <option value="status" selected>Group by: Status</option>
+          <option value="priority">Group by: Priority</option>
+          <option value="assignee">Group by: Assignee</option>
+        </select>
+
+        <select id="sort-by-select" class="toolbar-select" aria-label="Sort by">
+          <option value="position">Sort by: Default</option>
+          <option value="priority">Sort by: Priority</option>
+          <option value="due_date">Sort by: Due Date</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace Views -->
+  <main class="board-workspace">
+    <div id="board-view"></div>
+    <div id="list-view" class="hidden"></div>
+    <div id="analytics-view" class="hidden"></div>
+
+    <div id="settings-view" class="hidden">
+      <div class="panel-card" style="max-width:620px;padding:24px;">
+        <h2 style="margin:0 0 6px;font-size:17px;">Project Settings</h2>
+        <p style="margin:0 0 20px;color:var(--text-secondary);font-size:13px;">
+          {% if is_owner %}
+            Manage workspace details, sprint cycle, and project visibility.
+          {% else %}
+            Only the project owner ({{ project.owner.get_full_name|default:project.owner.username }}) can edit or delete this project.
+          {% endif %}
+        </p>
+
+        <form id="project-settings-form">
+          <div class="form-group">
+            <label class="form-label" for="settings-project-name">Project Name</label>
+            <input id="settings-project-name" type="text" class="form-input" value="{{ project.name }}" {% if not is_owner %}disabled{% endif %}>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="settings-project-category">Category Eyebrow</label>
+            <input id="settings-project-category" type="text" class="form-input" value="{{ project.category_label }}" {% if not is_owner %}disabled{% endif %}>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="settings-sprint-label">Sprint Label</label>
+            <input id="settings-sprint-label" type="text" class="form-input" value="{{ project.sprint_label }}" {% if not is_owner %}disabled{% endif %}>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="settings-project-desc">Description</label>
+            <textarea id="settings-project-desc" class="form-textarea" {% if not is_owner %}disabled{% endif %}>{{ project.description }}</textarea>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="form-group">
+              <label class="form-label" for="settings-sprint-duration">Sprint Duration</label>
+              <select id="settings-sprint-duration" class="form-select" {% if not is_owner %}disabled{% endif %}>
+                {% for d in duration_choices %}
+                  <option value="{{ d }}" {% if project.sprint_duration == d %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="settings-visibility">Visibility</label>
+              <select id="settings-visibility" class="form-select" {% if not is_owner %}disabled{% endif %}>
+                {% for v in visibility_choices %}
+                  <option value="{{ v }}" {% if project.visibility == v %}selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          {% if is_owner %}
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:16px;border-top:1px solid var(--border-hairline);">
+              <button type="button" id="delete-project-btn" class="btn btn-danger-outline">Delete Project</button>
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Slide-Over Task Detail & Comment Drawer -->
+<div id="task-drawer-backdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true">
+  <aside class="task-drawer">
+    <div class="drawer-header">
+      <div id="drawer-header-pills" class="drawer-header-pills"></div>
+      <div class="drawer-header-actions">
+        <button type="button" id="drawer-delete-btn" class="icon-btn icon-btn-plain" title="Delete task">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </button>
+        <button type="button" id="drawer-more-btn" class="icon-btn icon-btn-plain" title="More actions">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        </button>
+        <div id="drawer-more-menu" class="notif-dropdown hidden" style="width:185px;top:38px;right:34px;">
+          <div id="drawer-copy-key-btn" class="notif-row" style="padding:10px 14px;font-size:13px;">Copy Ticket Key</div>
+          <div id="drawer-ship-now-btn" class="notif-row" style="padding:10px 14px;font-size:13px;">Mark as Shipped</div>
+        </div>
+        <button type="button" id="drawer-close-btn" class="icon-btn icon-btn-plain" title="Close">&times;</button>
+      </div>
+    </div>
+
+    <div id="task-drawer-body" class="drawer-scroll"></div>
+
+    <div class="drawer-composer">
+      <form id="drawer-comment-form" class="composer-box">
+        <textarea id="drawer-comment-input" class="composer-textarea" placeholder="Write a comment or paste a status update..." rows="2"></textarea>
+        <div class="composer-toolbar">
+          <div class="composer-format-btns">
+            <button type="button" class="fmt-btn" data-fmt-wrap="**" title="Bold">B</button>
+            <button type="button" class="fmt-btn" data-fmt-wrap="*" title="Italic" style="font-style:italic;">I</button>
+            <button type="button" class="fmt-btn" data-fmt-wrap="`" title="Inline code">&lt;/&gt;</button>
+          </div>
+          <button type="submit" id="drawer-comment-send" class="btn btn-sm btn-primary">
+            Send
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </form>
+    </div>
+  </aside>
+</div>
+
+<!-- + New Task Modal -->
+<div id="new-task-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="new-task-modal-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <h2 id="new-task-modal-title" class="modal-title">Create New Task</h2>
+        <p class="modal-subtitle">Add a card to {{ project.name }}</p>
+      </div>
+      <button type="button" class="icon-btn icon-btn-plain" data-close-new-task>&times;</button>
+    </div>
+    <form id="new-task-form">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="new-task-title">Task Title</label>
+          <input id="new-task-title" type="text" class="form-input" placeholder="e.g., Implement Redis Presence Heartbeat" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="new-task-desc">Description</label>
+          <textarea id="new-task-desc" class="form-textarea" placeholder="Describe acceptance criteria or technical details..."></textarea>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group">
+            <label class="form-label" for="new-task-status">Column Status</label>
+            <select id="new-task-status" class="form-select">
+              {% for val, label in status_choices %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new-task-priority">Priority</label>
+            <select id="new-task-priority" class="form-select">
+              {% for val, label in priority_choices %}
+                <option value="{{ val }}" {% if val == 'normal' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new-task-tag">Tag</label>
+            <select id="new-task-tag" class="form-select">
+              {% for tag in tag_choices %}
+                <option value="{{ tag }}">{{ tag }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new-task-assignee">Assignee</label>
+            <select id="new-task-assignee" class="form-select"></select>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="new-task-due">Due Date</label>
+          <input id="new-task-due" type="date" class="form-input">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-new-task>Cancel</button>
+        <button type="submit" id="new-task-submit" class="btn btn-primary">Create Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- + Invite Member Modal -->
+<div id="invite-member-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="invite-modal-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <h2 id="invite-modal-title" class="modal-title">Invite Team Members</h2>
+        <p class="modal-subtitle">Add collaborators to {{ project.name }}</p>
+      </div>
+      <button type="button" class="icon-btn icon-btn-plain" data-close-invite-modal>&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <input id="invite-user-search" type="text" class="form-input" placeholder="Search registered teammates by name or @username...">
+      </div>
+      <div id="invite-user-results" class="member-search-results" style="max-height:260px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" data-close-invite-modal>Done</button>
+    </div>
+  </div>
+</div>
+
+{{ project_data|json_script:"board-project-data" }}
+{{ tasks_data|json_script:"board-tasks-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/board.js' %}"></script>
+{% endblock %}

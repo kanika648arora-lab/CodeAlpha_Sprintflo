@@ -1,0 +1,69 @@
+{% extends "boards/sidebar_layout.html" %}
+{% block title %}Notifications &bull; SprintFlo{% endblock %}
+
+{% block workspace_main %}
+<header class="page-topbar">
+  <div>
+    <h1 class="page-title">Notifications</h1>
+    <p class="page-subtitle">Stay up to date with assignments, mentions, and board changes</p>
+  </div>
+  <div class="topbar-actions">
+    <button type="button" id="page-mark-all-read" class="btn btn-outline">Mark all read</button>
+    {% include "partials/notification_bell.html" %}
+  </div>
+</header>
+
+<div style="display:flex;gap:8px;margin-bottom:16px;">
+  <a href="{% url 'notifications' %}?tab=all" class="btn btn-sm {% if active_tab != 'unread' %}btn-primary{% else %}btn-outline{% endif %}">All</a>
+  <a href="{% url 'notifications' %}?tab=unread" class="btn btn-sm {% if active_tab == 'unread' %}btn-primary{% else %}btn-outline{% endif %}">Unread</a>
+</div>
+
+<div class="panel-card" id="notifications-page-list">
+  {% for n in notifications_list %}
+    <div class="notif-row {% if not n.is_read %}is-unread{% endif %}" data-page-notif-id="{{ n.id }}" data-target-url="{{ n.target_url }}">
+      <span class="notif-unread-dot {% if n.is_read %}is-read{% endif %}"></span>
+      {% if n.actor %}
+        <span class="avatar avatar-sm" style="background:{{ n.actor.avatar_color }};">{{ n.actor.initials }}</span>
+      {% else %}
+        <span class="avatar avatar-sm" style="background:#4F46E5;">SF</span>
+      {% endif %}
+      <div class="notif-body">
+        <div class="notif-msg">{{ n.message }}</div>
+        <div class="notif-meta">
+          {% if n.project_name %}{{ n.project_name }} &bull; {% endif %}{{ n.relative_time }}
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="notif-empty">No notifications in this view.</div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.getElementById('notifications-page-list')?.addEventListener('click', async (e) => {
+    const row = e.target.closest('[data-page-notif-id]');
+    if (!row) return;
+    const id = row.dataset.pageNotifId;
+    const url = row.dataset.targetUrl || '/dashboard/';
+    try {
+      const res = await window.SprintFlo.apiFetch(`/api/notifications/${id}/read/`, { method: 'POST' });
+      window.SprintFlo.updateNotificationBadges(res.unread_count);
+    } catch (_) {}
+    window.location.href = url;
+  });
+
+  document.getElementById('page-mark-all-read')?.addEventListener('click', async () => {
+    try {
+      await window.SprintFlo.apiFetch('/api/notifications/mark-all-read/', { method: 'POST' });
+      window.SprintFlo.updateNotificationBadges(0);
+      document.querySelectorAll('#notifications-page-list .notif-row').forEach((r) => r.classList.remove('is-unread'));
+      document.querySelectorAll('#notifications-page-list .notif-unread-dot').forEach((d) => d.classList.add('is-read'));
+      window.SprintFlo.showLiveToast('All notifications marked as read');
+    } catch (err) {
+      window.SprintFlo.showLiveToast(err.message, true);
+    }
+  });
+</script>
+{% endblock %}

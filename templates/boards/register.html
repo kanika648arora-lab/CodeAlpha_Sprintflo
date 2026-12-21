@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Create your account &bull; SprintFlo{% endblock %}
+
+{% block content %}
+<main class="auth-page">
+  <section class="auth-card">
+    <div class="auth-header">
+      {% include "partials/brand_logo.html" %}
+      <h1 class="auth-title">Create your account</h1>
+      <p class="auth-subtitle">Join your team and start tracking sprints</p>
+    </div>
+
+    {% if error %}
+      <div class="auth-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'register' %}">
+      {% csrf_token %}
+
+      <div class="form-group">
+        <label class="form-label" for="reg-fullname">Full Name</label>
+        <input id="reg-fullname" name="full_name" type="text" class="form-input" value="{{ form_data.full_name }}" placeholder="Aisha Sharma" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="reg-username">Username</label>
+        <input id="reg-username" name="username" type="text" class="form-input" value="{{ form_data.username }}" placeholder="@aisha_s" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="reg-email">Email address</label>
+        <input id="reg-email" name="email" type="email" class="form-input" value="{{ form_data.email }}" placeholder="aisha.sharma@campus.edu" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="reg-password">Password</label>
+        <input id="reg-password" name="password" type="password" class="form-input" placeholder="Minimum 6 characters" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Select Your Role / Specialty</label>
+        <input type="hidden" name="role" id="reg-role-input" value="{{ form_data.role }}">
+        <div class="role-pill-group" id="role-pill-group">
+          {% for role in roles %}
+            <button type="button" class="role-pill {% if form_data.role == role %}is-selected{% endif %}" data-role-value="{{ role }}">
+              <span class="role-check">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 8.5l3.2 3.2L13 5"/></svg>
+              </span>
+              <span>{{ role }}</span>
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+    </form>
+
+    <div class="auth-footer">
+      Already have an account? <a href="{% url 'login' %}">Sign in</a>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.getElementById('role-pill-group')?.addEventListener('click', (e) => {
+    const pill = e.target.closest('[data-role-value]');
+    if (!pill) return;
+    document.getElementById('reg-role-input').value = pill.dataset.roleValue;
+    document.querySelectorAll('#role-pill-group .role-pill').forEach((p) => {
+      p.classList.toggle('is-selected', p === pill);
+    });
+  });
+</script>
+{% endblock %}

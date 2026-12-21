@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Access Restricted &bull; SprintFlo{% endblock %}
+
+{% block content %}
+<main class="auth-page">
+  <section class="auth-card" style="text-align:center;">
+    <div style="margin-bottom:14px;">{% include "partials/brand_logo.html" %}</div>
+    <h1 class="auth-title">Private Project Access Denied</h1>
+    <p class="auth-subtitle" style="margin-bottom:22px;">
+      You must be an invited member of <strong>{{ project.name }}</strong> to view or collaborate on this board.
+    </p>
+    <a href="{% url 'dashboard' %}" class="btn btn-primary btn-block">Back to My Projects</a>
+  </section>
+</main>
+{% endblock %}

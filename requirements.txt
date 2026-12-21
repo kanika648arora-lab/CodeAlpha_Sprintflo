@@ -1,0 +1,6 @@
+Django>=6.0,<7.0
+channels>=4.2,<5.0
+daphne>=4.1,<5.0
+Pillow>=11.0
+# Optional for multi-process/production WebSocket scaling:
+# channels-redis>=4.2
